@@ -149,6 +149,39 @@ class TrackingRulesTest {
     }
 
     @Test
+    fun `Xiaomi unlocks the restricted setting first, everybody else after a greyed-out switch`() {
+        val xiaomi = restrictedSettingGuide(TrackingVendor.XIAOMI, 33)
+        assertEquals(RestrictedSettingGuide.BOTTOM_SWITCH, xiaomi)
+        assertEquals(listOf(AccessPart.RESTRICTED_SETTING, AccessPart.NOTIFICATION_ACCESS), accessParts(xiaomi))
+        for (vendor in TrackingVendor.entries - TrackingVendor.XIAOMI + null) {
+            val guide = restrictedSettingGuide(vendor, 36)
+            assertEquals("$vendor", RestrictedSettingGuide.MENU, guide)
+            assertEquals(listOf(AccessPart.NOTIFICATION_ACCESS, AccessPart.RESTRICTED_SETTING), accessParts(guide))
+        }
+    }
+
+    @Test
+    fun `below Android 13 nothing is locked and nothing is explained`() {
+        for (vendor in TrackingVendor.entries + null) {
+            assertNull(restrictedSettingGuide(vendor, 32))
+        }
+        assertEquals(listOf(AccessPart.NOTIFICATION_ACCESS), accessParts(null))
+        assertEquals(AccessPart.NOTIFICATION_ACCESS, leadingAccessPart(null, AccessPart.NOTIFICATION_ACCESS))
+    }
+
+    @Test
+    fun `the leading button is what to do next`() {
+        val access = AccessPart.NOTIFICATION_ACCESS
+        val unlock = AccessPart.RESTRICTED_SETTING
+        assertEquals("never the dead end first", unlock, leadingAccessPart(RestrictedSettingGuide.BOTTOM_SWITCH, null))
+        assertEquals(access, leadingAccessPart(RestrictedSettingGuide.MENU, null))
+        for (guide in RestrictedSettingGuide.entries) {
+            assertEquals("back without access", unlock, leadingAccessPart(guide, access))
+            assertEquals("unlocked, now try again", access, leadingAccessPart(guide, unlock))
+        }
+    }
+
+    @Test
     fun `offline is neither fine nor broken`() {
         val good = TrackingSystemState(true, true, true)
         for (reachable in listOf(true, false, null)) {
@@ -164,7 +197,10 @@ class TrackingRulesTest {
         assertEquals(TrackingVendor.XIAOMI, trackingVendor("whatever", "Redmi"))
         assertEquals(TrackingVendor.SAMSUNG, trackingVendor("samsung", "samsung"))
         assertEquals(TrackingVendor.HUAWEI, trackingVendor("HONOR", null))
-        assertEquals(TrackingVendor.OPPO, trackingVendor("OnePlus", "OnePlus"))
+        assertEquals(TrackingVendor.OPPO, trackingVendor("OPPO", "OPPO"))
+        assertEquals(TrackingVendor.ONEPLUS, trackingVendor("OnePlus", "OnePlus"))
+        assertEquals(TrackingVendor.REALME, trackingVendor("realme", "realme"))
+        assertEquals("the brand is the closer answer", TrackingVendor.REALME, trackingVendor("OPPO", "realme"))
         assertEquals(TrackingVendor.VIVO, trackingVendor("vivo", "iQOO"))
         assertNull(trackingVendor("Google", "google"))
         val ids = TrackingVendor.entries.flatMap { it.steps }.map { it.id }

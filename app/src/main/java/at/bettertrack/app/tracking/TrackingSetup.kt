@@ -66,6 +66,39 @@ internal fun currentSetupStep(
     it == TrackingSetupStep.DONE || !setupStepComplete(it, state, system, vendor)
 }
 
+// ── The access step ─────────────────────────────────────────────────────────
+
+/** Android 13, where "restricted settings" began. */
+private const val SDK_RESTRICTED_SETTINGS = 33
+
+/** The "switch is greyed out" help for this phone; null below Android 13, which has no such lock. */
+internal fun restrictedSettingGuide(vendor: TrackingVendor?, sdk: Int): RestrictedSettingGuide? = when {
+    sdk < SDK_RESTRICTED_SETTINGS -> null
+    else -> vendor?.restrictedSetting ?: RestrictedSettingGuide.MENU
+}
+
+internal enum class AccessPart { RESTRICTED_SETTING, NOTIFICATION_ACCESS }
+
+/** The access step's parts in the order the user has to act. */
+internal fun accessParts(guide: RestrictedSettingGuide?): List<AccessPart> = when {
+    guide == null -> listOf(AccessPart.NOTIFICATION_ACCESS)
+    guide.beforeAccess -> listOf(AccessPart.RESTRICTED_SETTING, AccessPart.NOTIFICATION_ACCESS)
+    else -> listOf(AccessPart.NOTIFICATION_ACCESS, AccessPart.RESTRICTED_SETTING)
+}
+
+/**
+ * Which part carries the gold button, i.e. what to do next. [lastVisited] is the
+ * part whose system screen the user came back from last, still without access:
+ * back from notification access the lock is the likely reason, back from the app
+ * info the access is what remains.
+ */
+internal fun leadingAccessPart(guide: RestrictedSettingGuide?, lastVisited: AccessPart?): AccessPart = when {
+    guide == null -> AccessPart.NOTIFICATION_ACCESS
+    lastVisited == AccessPart.RESTRICTED_SETTING -> AccessPart.NOTIFICATION_ACCESS
+    lastVisited == AccessPart.NOTIFICATION_ACCESS -> AccessPart.RESTRICTED_SETTING
+    else -> accessParts(guide).first()
+}
+
 // ── Health (the status screen's checks) ─────────────────────────────────────
 
 internal enum class TrackingCheck { SERVER, ACCESS, LISTENER, SERVICE, BATTERY, NOTIFICATIONS }

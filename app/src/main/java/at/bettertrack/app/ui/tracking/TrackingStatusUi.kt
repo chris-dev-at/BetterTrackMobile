@@ -1,5 +1,6 @@
 package at.bettertrack.app.ui.tracking
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,6 +64,7 @@ import at.bettertrack.app.tracking.TrackingSettingsOpener
 import at.bettertrack.app.tracking.TrackingState
 import at.bettertrack.app.tracking.isTrackingDisabled
 import at.bettertrack.app.tracking.trackingHealth
+import at.bettertrack.app.tracking.trackingVendor
 import at.bettertrack.app.ui.components.BtBadge
 import at.bettertrack.app.ui.components.BtBadgeKind
 import at.bettertrack.app.ui.components.BtChip
@@ -269,6 +271,7 @@ private fun HealthCard(serverReachable: Boolean?, online: Boolean) {
     val tracking = AppGraph.notificationTracking
     val scope = rememberCoroutineScope()
     val opener = remember(context) { TrackingSettingsOpener(context) }
+    val vendor = remember { trackingVendor(Build.MANUFACTURER, Build.BRAND) }
     val allowNotifications = rememberAllowNotifications(opener)
     val system by rememberTrackingSystemState()
     val listener by TrackingRuntime.listener.collectAsStateWithLifecycle()
@@ -331,7 +334,9 @@ private fun HealthCard(serverReachable: Boolean?, online: Boolean) {
                 )
             }
         }
-        if (!now.accessGranted) AccessHelp(failed = false, opener = opener)
+        if (!now.accessGranted) {
+            AccessHelp(failed = false, vendor = vendor, onOpenAppInfo = { opener.appInfo() })
+        }
     }
 }
 
