@@ -23,6 +23,7 @@ import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** The controller end to end over a real HTTP stack: starting is easy, stopping is what is tested. */
@@ -135,10 +136,13 @@ class NotificationTrackingTest {
         val handle = FakeListener(shade.associateBy { it.key })
         listener.value = handle
         tracking.onListenerConnected()
-        // The capture thread is serial: once a marker posted after it went through, the pass is done.
-        val before = dao.outbox.size + uploaded.size
-        tracking.onPosted(raw("marker-${System.nanoTime()}", key = "0|com.bank|999|null|1"))
-        await("the pass over the shade") { dao.outbox.size + uploaded.size > before && dao.outbox.isEmpty() }
+        // The capture thread is serial and uploads go oldest first: once this marker, posted after
+        // the pass, was sent and the outbox is empty, the pass and all it captured are done. Found by
+        // its own text and never by counting: a row the server has seen stays in the outbox until the
+        // answer is back, and several rows can share one upload.
+        val marker = "marker-${UUID.randomUUID()}"
+        tracking.onPosted(raw(marker, key = "0|com.bank|999|null|1"))
+        await("the pass over the shade") { uploaded.any { marker in it } && dao.outbox.isEmpty() }
         return handle
     }
 
