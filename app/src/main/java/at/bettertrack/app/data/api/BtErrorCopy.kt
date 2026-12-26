@@ -80,6 +80,7 @@ object BtErrorCopy {
         "UPSTREAM_UNAVAILABLE" to R.string.bt_err_upstream_unavailable,
         "PAYLOAD_TOO_LARGE" to R.string.bt_err_payload_too_large,
         "FEATURE_DISABLED" to R.string.bt_err_feature_disabled,
+        "NOTIFICATION_TRACKING_DISABLED" to R.string.bt_err_notification_tracking_disabled,
         "CSRF_HEADER_REQUIRED" to R.string.bt_err_csrf_header_required,
         "CSRF_ORIGIN_REJECTED" to R.string.bt_err_csrf_origin_rejected,
         // Body-parser refusals (`http/bodyLimits.ts`): the request, not the user.

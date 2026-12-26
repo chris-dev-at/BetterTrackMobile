@@ -314,6 +314,20 @@ import kotlinx.serialization.Serializable
 /** Settings → Authorized apps: the OAuth grants on this account, with revoke. */
 @Serializable data object AuthorizedAppsRoute
 
+// ── Beta program: notification tracking (github flavor) ────────────────────
+//
+// Registered unconditionally like every route; the only doors are the Settings
+// row and the permanent notification, and both exist only for an enabled account.
+
+/** The guided setup until it is finished, the status screen and record list after. */
+@Serializable data object NotificationTrackingRoute
+
+/** Which apps are tracked: a step of the setup and a row of the status screen. */
+@Serializable data object NotificationTrackingAppsRoute
+
+/** One stored record in full. [id] is the server's record id. */
+@Serializable data class NotificationTrackingRecordRoute(val id: String)
+
 // ── Management parity 2026-08-06 ───────────────────────────────────────────
 //
 // The owner's ask was full parity with the web app for portfolios and groups.

@@ -51,6 +51,9 @@
 # WorkManager rows name these classes un-obfuscated, so the names must survive.
 -keep class at.bettertrack.app.vault.pv.sync.PvVaultSyncWorker { <init>(...); }
 -keep class at.bettertrack.app.widget.BtWidgetRefreshWorker { <init>(...); }
+# Notification tracking (github flavor): the outbox upload and the 15-min watchdog.
+-keep class at.bettertrack.app.tracking.TrackingUploadWorker { <init>(...); }
+-keep class at.bettertrack.app.tracking.TrackingWatchdogWorker { <init>(...); }
 
 # ── Glance widget action callbacks ───────────────────────────────────────────
 # actionRunCallback<T>() stores the callback's class NAME in the PendingIntent the

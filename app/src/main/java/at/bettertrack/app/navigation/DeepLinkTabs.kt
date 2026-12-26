@@ -176,6 +176,7 @@ fun owningTab(link: NotifDeepLink): BtTab? = when (link) {
     NotifDeepLink.Settings,
     NotifDeepLink.Security,
     NotifDeepLink.NotificationSettings,
+    NotifDeepLink.NotificationTracking,
     NotifDeepLink.Inbox,
     -> null
 }

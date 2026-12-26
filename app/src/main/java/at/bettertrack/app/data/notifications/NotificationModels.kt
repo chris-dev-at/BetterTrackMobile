@@ -394,6 +394,12 @@ sealed interface NotifDeepLink {
      * nowhere else to be.
      */
     data object Inbox : NotifDeepLink
+
+    /**
+     * Settings → Beta program → Track notifications. Never produced by
+     * [resolveDeepLink]: it is where the permanent tracking notification leads.
+     */
+    data object NotificationTracking : NotifDeepLink
 }
 
 /**

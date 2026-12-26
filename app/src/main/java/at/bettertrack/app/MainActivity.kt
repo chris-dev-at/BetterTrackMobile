@@ -128,6 +128,8 @@ class MainActivity : FragmentActivity() {
         handleNotificationIntent(intent)
         // Cold-start home-screen widget tap.
         handleWidgetIntent(intent)
+        // Cold-start tap on the permanent tracking notification.
+        handleTrackingIntent(intent)
 
         // Step 17 (§5): keep the recents/task-switcher mask in sync with the
         // app-lock enabled state. Driven off the controller (not onPause) so the
@@ -261,6 +263,8 @@ class MainActivity : FragmentActivity() {
         handleNotificationIntent(intent)
         // Warm home-screen widget tap.
         handleWidgetIntent(intent)
+        // Warm tap on the permanent tracking notification.
+        handleTrackingIntent(intent)
     }
 
     /**
@@ -308,6 +312,14 @@ class MainActivity : FragmentActivity() {
         // Consume so a rotation/restart doesn't re-fire the deep link.
         intent.removeExtra(BtMessagingService.EXTRA_TYPE)
         intent.removeExtra(BtMessagingService.EXTRA_PAYLOAD)
+    }
+
+    /** The permanent "Notification tracking is on" notification opens its status screen. */
+    private fun handleTrackingIntent(intent: Intent?) {
+        val extra = at.bettertrack.app.tracking.TrackingKeepAliveService.EXTRA_OPEN_TRACKING
+        if (!BuildConfig.NOTIFICATION_TRACKING_SUPPORTED || intent?.getBooleanExtra(extra, false) != true) return
+        AppGraph.pendingDeepLink.value = NotifDeepLink.NotificationTracking
+        intent.removeExtra(extra)
     }
 
     override fun onResume() {

@@ -2331,4 +2331,35 @@ interface BtApi {
         @Path("vaultId") vaultId: String,
         @Body body: PerVaultRetiredServerPurgeRequest,
     ): Response<PerVaultRetiredServerPurgeResponse>
+
+    // ── Notification tracking (beta, github flavor only) ─────────────────────
+    // Bearer `account:security`. An older server answers 404 on the status read.
+
+    /** Whether the admin enabled this account, plus its record counts. */
+    @GET("notification-tracking")
+    suspend fun notificationTrackingStatus(): Response<at.bettertrack.app.data.api.dto.TrackingStatusResponse>
+
+    /**
+     * Store 1..50 captured notifications; idempotent by `clientId`. The body is a
+     * ready-made JSON document because the caller sizes it to the byte.
+     */
+    @Headers("Content-Type: application/json")
+    @POST("notification-tracking/notifications")
+    suspend fun uploadTrackedNotifications(
+        @Body body: RequestBody,
+    ): Response<at.bettertrack.app.data.api.dto.TrackingUploadResponse>
+
+    /** The account's stored records, newest first, tombstones included. */
+    @GET("notification-tracking/notifications")
+    suspend fun trackedNotifications(
+        @Query("limit") limit: Int,
+        @Query("before") before: String? = null,
+        @Query("packageName") packageName: String? = null,
+    ): Response<at.bettertrack.app.data.api.dto.TrackingRecordsResponse>
+
+    /** Delete one record's content; answers the tombstone that replaces it. */
+    @DELETE("notification-tracking/notifications/{id}")
+    suspend fun deleteTrackedNotification(
+        @Path("id") id: String,
+    ): Response<at.bettertrack.app.data.api.dto.TrackingRecordDto>
 }

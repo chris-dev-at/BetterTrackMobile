@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.TabletAndroid
@@ -223,6 +224,8 @@ fun SettingsScreen(
     onOpenAuthorizedApps: () -> Unit = {},
     onOpenPublicProfile: () -> Unit = {},
     onOpenDataExport: () -> Unit = {},
+    /** Beta program → Track notifications. Only ever reached when the beta section shows. */
+    onOpenNotificationTracking: () -> Unit = {},
 ) {
     val bt = BtTheme.colors
     val snackbar = LocalBtSnackbar.current
@@ -824,6 +827,29 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Webhook,
                         title = stringResource(R.string.bt_settings_web_webhooks),
                         path = "/control/webhooks",
+                    )
+                }
+            }
+
+            // ── BETA PROGRAM ─────────────────────────────────────────────────
+            // Features the server has switched on for this one account. The whole
+            // section is absent for everybody else, and gated twice: this build
+            // must carry the feature (github flavor) and the server must have said
+            // "enabled" for the account that is signed in now. A further beta is
+            // one more row here with its own condition; the header shows when any
+            // of them does.
+            val trackingVisible = rememberTrackingEntryVisible(
+                hasServerAccount = hasAccount,
+                signedInAccountId = user?.id,
+            )
+            if (trackingVisible) {
+                BtSectionHeader(stringResource(R.string.bt_settings_beta_section))
+                BtGroup {
+                    BtGroupRow(
+                        icon = Icons.Outlined.NotificationsActive,
+                        title = stringResource(R.string.bt_track_title),
+                        subtitle = stringResource(R.string.bt_track_settings_sub),
+                        onClick = onOpenNotificationTracking,
                     )
                 }
             }
@@ -1430,7 +1456,7 @@ private fun profileVisibilitySubtitle(profile: ProfileSettingsResponse?): String
 }
 
 @Composable
-private fun SettingsToggleRow(
+internal fun SettingsToggleRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -1489,6 +1515,30 @@ private fun SettingsToggleRow(
             ),
         )
     }
+}
+
+/**
+ * Whether the notification-tracking beta shows, live: the cached answer decides
+ * at once (offline too), and opening Settings asks the server again.
+ */
+@Composable
+private fun rememberTrackingEntryVisible(hasServerAccount: Boolean, signedInAccountId: String?): Boolean {
+    if (!BuildConfig.NOTIFICATION_TRACKING_SUPPORTED) return false
+    val tracking = AppGraph.notificationTracking
+    val state by tracking.state.collectAsStateWithLifecycle()
+    LaunchedEffect(signedInAccountId) {
+        if (hasServerAccount) {
+            tracking.refreshStatus(
+                minAgeMs = at.bettertrack.app.tracking.NotificationTracking.SETTINGS_STATUS_AGE_MS,
+            )
+        }
+    }
+    return at.bettertrack.app.tracking.trackingEntryVisible(
+        supported = true,
+        hasServerAccount = hasServerAccount,
+        signedInAccountId = signedInAccountId,
+        state = state,
+    )
 }
 
 /**

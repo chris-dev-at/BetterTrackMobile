@@ -12,4 +12,13 @@
        reinstall must make a new one.
     -->
     <exclude domain="sharedpref" path="bt_install_identity.xml" />
+    <!--
+       Notification tracking (beta): captured bank messages waiting for upload,
+       and which apps are tracked. Never leaves this phone except to BetterTrack.
+    -->
+    <exclude domain="database" path="bt_notification_tracking.db" />
+    <exclude domain="database" path="bt_notification_tracking.db-wal" />
+    <exclude domain="database" path="bt_notification_tracking.db-shm" />
+    <exclude domain="database" path="bt_notification_tracking.db-journal" />
+    <exclude domain="sharedpref" path="bt_notification_tracking.xml" />
 </full-backup-content>

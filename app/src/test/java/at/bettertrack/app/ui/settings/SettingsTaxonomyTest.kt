@@ -86,6 +86,7 @@ class SettingsTaxonomyTest {
                 "bt_settings_preferences_section",
                 "bt_settings_privacy_section",
                 "bt_settings_integrations_section",
+                "bt_settings_beta_section",
                 "bt_settings_about_section",
                 "bt_settings_developer_section",
                 "bt_settings_danger_section",

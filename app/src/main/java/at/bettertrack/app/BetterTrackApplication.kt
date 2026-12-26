@@ -113,6 +113,18 @@ class BetterTrackApplication : Application() {
                 }
         }
 
+        // Notification tracking (beta, github flavor): whatever started this process
+        // — the user, boot, an app update, a worker — brings the service, the
+        // listener and the outbox back. A no-op unless it was set up on this phone.
+        if (BuildConfig.NOTIFICATION_TRACKING_SUPPORTED) {
+            startupStep("notificationTracking") { AppGraph.notificationTracking.onAppStart() }
+            appScope.launch {
+                AppGraph.connectivityMonitor.isOnline.drop(1).filter { it }.collect {
+                    startupStep("notificationTracking(reconnect)") { AppGraph.notificationTracking.onReconnected() }
+                }
+            }
+        }
+
         // Placed widgets follow the app's theme (device review 2026-08-17: the
         // owner switched the app to Dark and his home screen stayed light until
         // something else happened to refresh it).
@@ -155,6 +167,10 @@ class BetterTrackApplication : Application() {
                 startupStep("updateCheck(foreground)") { AppGraph.updateChecker.onForeground() }
                 // Announcements v2: re-read pending acknowledgements on every return.
                 startupStep("announcements(foreground)") { AppGraph.announcements.onForeground() }
+                // The beta flag is per account and an admin's to change; rate-limited inside.
+                if (BuildConfig.NOTIFICATION_TRACKING_SUPPORTED) {
+                    startupStep("notificationTracking(foreground)") { AppGraph.notificationTracking.onForeground() }
+                }
             }
         })
     }

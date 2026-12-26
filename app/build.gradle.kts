@@ -176,6 +176,12 @@ android {
         // `false` so a new flavor is fixed-endpoint until it opts in explicitly
         // — `github` sets it true below, `play` restates false for the reader.
         buildConfigField("boolean", "SERVER_SETTING_ENABLED", "false")
+        // Notification tracking (beta): collecting other apps' notifications needs
+        // notification-listener access and QUERY_ALL_PACKAGES, which Google Play's
+        // policy does not allow for this use. OFF here, so a new flavor never
+        // offers it by accident; only `github` turns it on, and only
+        // app/src/github/AndroidManifest.xml declares its components.
+        buildConfigField("boolean", "NOTIFICATION_TRACKING_SUPPORTED", "false")
         buildConfigField("String", "DEV_PRESET_API_ORIGIN", "\"$devPresetApiOrigin\"")
         buildConfigField("String", "DEV_PRESET_WEB_ORIGIN", "\"$devPresetWebOrigin\"")
         // Not per-build-type: see the productOrigin declaration above.
@@ -233,6 +239,8 @@ android {
             // self-hosted backends, and they must be able to pick one BEFORE
             // signing in. See [ServerOrigins].
             buildConfigField("boolean", "SERVER_SETTING_ENABLED", "true")
+            // See the defaultConfig note: its manifest half is github-only too.
+            buildConfigField("boolean", "NOTIFICATION_TRACKING_SUPPORTED", "true")
             // Unchanged github signing: stable BT dev key when present, else debug.
             signingConfig = if (btSigning != null) {
                 signingConfigs.getByName("btDev")
@@ -247,6 +255,7 @@ android {
             // nothing else: no Server screen, no login affordance, and any
             // stored override is ignored at read time ([ServerOrigins]).
             buildConfigField("boolean", "SERVER_SETTING_ENABLED", "false")
+            buildConfigField("boolean", "NOTIFICATION_TRACKING_SUPPORTED", "false")
             // Play RELEASE is signed with the real upload key when it is available
             // on this machine (~/.bettertrack); otherwise the build still succeeds
             // with the debug key (no shippable .aab is produced without the key).

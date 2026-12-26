@@ -311,6 +311,7 @@ object AppGraph {
             onSessionAuthenticated = {
                 storageModeStore.markSignedIn()
                 pushTokenManager.onLoggedIn()
+                if (BuildConfig.NOTIFICATION_TRACKING_SUPPORTED) notificationTracking.onSignedIn()
             },
             onBeforeLogout = { pushTokenManager.deregisterCurrentToken() },
             // Plan §4.4 row 2: BOTH keeps its vault and becomes DRIVE. SERVER is
@@ -421,7 +422,53 @@ object AppGraph {
                 // Same rule for the first-run dismissal: the record is scoped to
                 // one account, and the account it belonged to is gone.
                 firstRunStore.clear()
+                // Notification tracking (beta): stop capturing, drop the outbox (its
+                // own database file, so `clearAllTables` never sees it), the hashes
+                // and the picks, and take the listener out of Android's list.
+                if (BuildConfig.NOTIFICATION_TRACKING_SUPPORTED) notificationTracking.wipe()
             },
+        )
+    }
+
+    // ── Notification tracking (beta, github flavor) ──────────────────────────
+
+    /** The phone's app list: names and icons for the tracking picker and records. */
+    internal val installedApps: at.bettertrack.app.tracking.InstalledAppsSource by lazy {
+        at.bettertrack.app.tracking.InstalledAppsSource(appContext)
+    }
+
+    internal val trackingPlatform: at.bettertrack.app.tracking.TrackingPlatform by lazy {
+        at.bettertrack.app.tracking.AndroidTrackingPlatform(appContext)
+    }
+
+    /** Opened on first use, i.e. never on an account without the beta. */
+    private val trackingDatabase: at.bettertrack.app.tracking.TrackingDatabase by lazy {
+        at.bettertrack.app.tracking.TrackingDatabase.create(appContext)
+    }
+
+    /**
+     * Collects raw notifications of the apps the user picked. Inert unless the
+     * build supports it AND the server enabled this account AND the user went
+     * through the setup; see [at.bettertrack.app.tracking.NotificationTracking].
+     */
+    internal val notificationTracking: at.bettertrack.app.tracking.NotificationTracking by lazy {
+        val storage = at.bettertrack.app.tracking.PrefsTrackingStateStorage(appContext)
+        at.bettertrack.app.tracking.NotificationTracking(
+            supported = BuildConfig.NOTIFICATION_TRACKING_SUPPORTED,
+            ownPackage = appContext.packageName,
+            repo = at.bettertrack.app.tracking.TrackingRepository(btApi, json),
+            store = at.bettertrack.app.tracking.TrackingStateStore(storage),
+            dao = { trackingDatabase.dao() },
+            salt = storage::salt,
+            platform = trackingPlatform,
+            scope = appScope,
+            captureDispatcher = Dispatchers.IO.limitedParallelism(1),
+            accountId = { (authRepository.authState.value as? AuthState.LoggedIn)?.user?.id },
+            isOnline = { connectivityMonitor.isOnline.value },
+            device = {
+                at.bettertrack.app.tracking.trackingDevice("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            },
+            appLabel = { installedApps.label(it) },
         )
     }
 

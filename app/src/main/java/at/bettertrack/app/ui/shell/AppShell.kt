@@ -643,6 +643,9 @@ fun BtApp() {
             NotifDeepLink.Security -> open(link) { navController.navigate(SettingsSecurityRoute) }
             NotifDeepLink.NotificationSettings ->
                 open(link) { navController.navigate(SettingsNotificationsRoute) }
+            NotifDeepLink.NotificationTracking -> open(link) {
+                navController.navigate(at.bettertrack.app.navigation.NotificationTrackingRoute)
+            }
             // The fallback destination for a tapped push with no specific target
             // — the same sheet the bell opens. See [NotifDeepLink.Inbox].
             NotifDeepLink.Inbox -> open(link) { navController.navigate(NotificationsInboxRoute) }
@@ -1942,7 +1945,29 @@ private fun BtSheetHost(
                 onOpenServer = { navController.navigate(ServerRoute) },
                 onOpenConnections = { navController.navigate(ConnectionsRoute) },
                 onOpenAuthorizedApps = { navController.navigate(AuthorizedAppsRoute) },
+                onOpenNotificationTracking = {
+                    navController.navigate(at.bettertrack.app.navigation.NotificationTrackingRoute)
+                },
             )
+        }
+        // Beta program → Track notifications (github flavor, enabled accounts).
+        btSheet<at.bettertrack.app.navigation.NotificationTrackingRoute> {
+            at.bettertrack.app.ui.tracking.NotificationTrackingScreen(
+                onBack = back,
+                onOpenApps = {
+                    navController.navigate(at.bettertrack.app.navigation.NotificationTrackingAppsRoute)
+                },
+                onOpenRecord = { id ->
+                    navController.navigate(at.bettertrack.app.navigation.NotificationTrackingRecordRoute(id))
+                },
+            )
+        }
+        btSheet<at.bettertrack.app.navigation.NotificationTrackingAppsRoute> {
+            at.bettertrack.app.ui.tracking.TrackedAppsScreen(onBack = back)
+        }
+        btSheet<at.bettertrack.app.navigation.NotificationTrackingRecordRoute> { entry ->
+            val route = entry.toRoute<at.bettertrack.app.navigation.NotificationTrackingRecordRoute>()
+            at.bettertrack.app.ui.tracking.TrackedRecordScreen(id = route.id, onBack = back)
         }
         btSheet<ChangelogRoute> { ChangelogScreen(onBack = back) }
         btSheet<StorageHomeRoute> {
