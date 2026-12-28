@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon of the permanent tracking notification: the "BT" mark of the
+     launcher icon, redrawn on whole pixels of the 24dp grid (3dp strokes, 1dp gap)
+     so it stays legible. White on transparent; the system tints it. Every other
+     notification keeps the bell, ic_stat_bt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M1,4H8A4,4 0 0 1 10.18,11.34A4.5,4.5 0 0 1 8.5,20H1ZM4,7V10H7.5A1.5,1.5 0 0 0 7.5,7ZM4,13V17H8A2,2 0 0 0 8,13Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11,4H23V7H19V20H16V7H12.9A5,5 0 0 0 11,4Z" />
+</vector>

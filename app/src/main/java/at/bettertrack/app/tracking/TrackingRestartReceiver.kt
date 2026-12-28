@@ -1,15 +1,17 @@
 package at.bettertrack.app.tracking
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import at.bettertrack.app.di.AppGraph
 
 /**
  * Everything that means "tracking may have stopped": boot (with the quick-boot
- * variants some makers send instead), an app update, the alarm after the app was
+ * variants some makers send instead), an app update, the alarm around the app being
  * swiped from recents, and the permanent notification being dismissed.
  *
  * Disabled in the manifest and switched on together with the listener, so it does
@@ -37,6 +39,15 @@ internal class TrackingRestartReceiver : BroadcastReceiver() {
             ACTION_RESTART,
             ACTION_DISMISSED,
         )
+
+        /** Inexact, so it needs no permission; a later call replaces the one before. */
+        fun arm(context: Context, delayMs: Long) {
+            context.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + delayMs,
+                pendingIntent(context, ACTION_RESTART),
+            )
+        }
 
         fun pendingIntent(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
             context,

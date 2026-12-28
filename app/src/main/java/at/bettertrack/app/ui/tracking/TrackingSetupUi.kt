@@ -569,7 +569,7 @@ internal fun AccessHelp(
 }
 
 @Composable
-private fun HelpSurface(loud: Boolean, content: @Composable () -> Unit) {
+internal fun HelpSurface(loud: Boolean, content: @Composable () -> Unit) {
     val bt = BtTheme.colors
     Surface(
         shape = BtShapes.control,

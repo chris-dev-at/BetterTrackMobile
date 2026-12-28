@@ -172,6 +172,12 @@ class BetterTrackApplication : Application() {
                     startupStep("notificationTracking(foreground)") { AppGraph.notificationTracking.onForeground() }
                 }
             }
+
+            override fun onStop(owner: LifecycleOwner) {
+                if (BuildConfig.NOTIFICATION_TRACKING_SUPPORTED) {
+                    startupStep("notificationTracking(background)") { AppGraph.notificationTracking.onBackground() }
+                }
+            }
         })
     }
 

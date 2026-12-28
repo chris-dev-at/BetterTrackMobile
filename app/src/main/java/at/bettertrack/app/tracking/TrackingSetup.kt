@@ -115,10 +115,12 @@ internal fun trackingHealth(
     settled: Boolean = true,
     /** The phone's own connection. Without it, an earlier answer of the server says nothing. */
     online: Boolean = true,
+    /** Off by the user's choice: then the service must not run, and the permission has no other use. */
+    permanentNotification: Boolean = true,
 ): List<Pair<TrackingCheck, CheckResult>> {
     fun of(ok: Boolean) = if (ok) CheckResult.OK else CheckResult.FAILED
     fun connecting(ok: Boolean) = if (ok || settled) of(ok) else CheckResult.CHECKING
-    return listOf(
+    return listOfNotNull(
         TrackingCheck.SERVER to when {
             !online -> CheckResult.OFFLINE
             serverReachable == null -> CheckResult.CHECKING
@@ -127,8 +129,22 @@ internal fun trackingHealth(
         TrackingCheck.ACCESS to of(system.accessGranted),
         // Without access the listener cannot be connected; one problem, one Fix button.
         TrackingCheck.LISTENER to if (system.accessGranted) connecting(listenerConnected) else CheckResult.CHECKING,
-        TrackingCheck.SERVICE to connecting(serviceRunning),
+        (TrackingCheck.SERVICE to connecting(serviceRunning)).takeIf { permanentNotification },
         TrackingCheck.BATTERY to of(system.batteryExempt),
-        TrackingCheck.NOTIFICATIONS to of(system.notificationsAllowed),
+        (TrackingCheck.NOTIFICATIONS to of(system.notificationsAllowed)).takeIf { permanentNotification },
     )
+}
+
+/** What the health card says first. [LIMITED]: no fault, but not everything is as safe as it could be. */
+internal enum class HealthHeadline { PROBLEM, OFFLINE, LIMITED, OK }
+
+/** A real fault wins over everything. Offline comes next: nothing arrives at the server meanwhile. */
+internal fun healthHeadline(
+    checks: List<Pair<TrackingCheck, CheckResult>>,
+    permanentNotification: Boolean,
+): HealthHeadline = when {
+    checks.any { it.second == CheckResult.FAILED } -> HealthHeadline.PROBLEM
+    checks.any { it.second == CheckResult.OFFLINE } -> HealthHeadline.OFFLINE
+    !permanentNotification -> HealthHeadline.LIMITED
+    else -> HealthHeadline.OK
 }

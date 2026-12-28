@@ -4385,8 +4385,7 @@
     <string name="bt_track_unavailable_title">Not available</string>
     <string name="bt_track_unavailable_body">This beta feature is switched off for your account. Nothing is being saved.</string>
     <string name="bt_track_ongoing_title">Notification tracking is on</string>
-    <string name="bt_track_ongoing_text">Tap to see what was saved</string>
-    <string name="bt_track_channel_desc">Permanent notice while tracking is on. It keeps tracking alive in the background.</string>
+    <string name="bt_track_channel_desc">Permanent notification while tracking is on. It keeps tracking alive in the background.</string>
     <string name="bt_track_intro_headline">Your bank already tells you about every booking</string>
     <string name="bt_track_intro_body">BetterTrack saves these notifications so that it can turn them into bookings automatically in a later version. For now it only collects them.</string>
     <string name="bt_track_intro_before">Before you start</string>
@@ -4410,7 +4409,7 @@
     <string name="bt_track_step_running">Keep it running</string>
     <string name="bt_track_step_running_body">Android likes to stop apps in the background. These settings prevent that, so no notification is missed.</string>
     <string name="bt_track_perm_notifications">Allow notifications</string>
-    <string name="bt_track_perm_notifications_body">BetterTrack shows a silent, permanent notice while tracking is on.</string>
+    <string name="bt_track_perm_notifications_body">BetterTrack shows a silent, permanent notification while tracking is on.</string>
     <string name="bt_track_perm_battery">No battery limits</string>
     <string name="bt_track_perm_battery_body">Choose “Allow” when Android asks.</string>
     <string name="bt_track_allow">Allow</string>
@@ -4481,6 +4480,10 @@
     <string name="bt_track_switch">Track notifications</string>
     <string name="bt_track_switch_on">New notifications of your apps are saved</string>
     <string name="bt_track_switch_off">Off. Saved records stay on the server until you delete them.</string>
+    <string name="bt_track_permanent">Permanent notification</string>
+    <string name="bt_track_permanent_sub">Keeps tracking alive in the background</string>
+    <string name="bt_track_permanent_off_warning">Without the permanent notification, your phone may stop tracking in the background. Some records may then be missing.</string>
+    <string name="bt_track_health_limited">Working, but without the permanent notification</string>
     <string name="bt_track_health_ok">Everything is working</string>
     <string name="bt_track_health_expand">Show all checks</string>
     <string name="bt_track_health_collapse">Show less</string>
@@ -4499,7 +4502,7 @@
     <string name="bt_track_check_battery">No battery limits</string>
     <string name="bt_track_check_battery_bad">Battery saving may stop tracking</string>
     <string name="bt_track_check_notifications">Notifications are allowed</string>
-    <string name="bt_track_check_notifications_bad">Notifications are blocked, the permanent notice is hidden</string>
+    <string name="bt_track_check_notifications_bad">Notifications are blocked, so the permanent one is hidden</string>
     <string name="bt_track_waiting_title">Waiting to upload</string>
     <string name="bt_track_waiting_sub">Saved on your phone and sent as soon as possible</string>
     <string name="bt_track_waiting_badge">Waiting to upload</string>

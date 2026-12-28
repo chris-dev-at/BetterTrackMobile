@@ -61,6 +61,7 @@ class NotificationTrackingTest {
         override fun requestRebind() { calls += "rebind" }
         override fun toggleListener() { calls += "toggle" }
         override fun scheduleWatchdog() { calls += "watchdog" }
+        override fun armRestartCheck() { calls += "arm" }
         override fun enqueueUpload() { calls += "enqueueUpload" }
         override fun cancelWatchdog() { calls += "cancelWatchdog" }
         override fun cancelWork() { calls += "cancelWork" }
@@ -383,5 +384,127 @@ class NotificationTrackingTest {
         tracking.turnOff()
         tracking.onRestartSignal()
         assertEquals("not after switching off", 1, svc.reposts)
+    }
+
+    // ── The permanent notification's own switch ──────────────────────────────
+
+    @Test
+    fun `without the permanent notification the service stops and capturing goes on`() {
+        setUpAndStart()
+        val handle = connect()
+        val svc = FakeService().also { service.value = it }
+        val since = tracking.state.value.activeSinceMs
+        clockAheadMs += 60_000
+        platform.calls.clear()
+
+        tracking.setPermanentNotification(false)
+        assertTrue(svc.stopped)
+        assertTrue("clearNotification" in platform.calls)
+        assertFalse(tracking.shouldHoldService())
+        assertTrue(tracking.shouldRun())
+        assertFalse("the listener stays", handle.unbound)
+        assertTrue(platform.components)
+        assertTrue("cancelWatchdog" !in platform.calls && "cancelWork" !in platform.calls)
+        assertEquals(since, tracking.state.value.activeSinceMs)
+        tracking.onPosted(raw("Paid while it is off"))
+        await("capture goes on") { uploaded.any { "Paid while it is off" in it } }
+
+        // Missed in a gap and still in the shade: the reconnect picks it up as before.
+        connect(raw("Missed", key = "0|com.bank|7|null|1"))
+        assertEquals(1, uploaded.count { "Missed" in it })
+    }
+
+    @Test
+    fun `nothing starts the service while its notification is off, and everything else still runs`() = runBlocking {
+        setUpAndStart()
+        tracking.setPermanentNotification(false)
+        platform.calls.clear()
+        val triggers = mapOf<String, suspend () -> Unit>(
+            "app start" to { tracking.onAppStart() },
+            "foreground" to { tracking.onForeground() },
+            "sign-in" to { tracking.onSignedIn() },
+            "boot, update, alarm, dismissed" to { tracking.onRestartSignal() },
+            "the Fix buttons" to { tracking.turnOn() },
+        )
+        for ((what, trigger) in triggers) {
+            platform.calls.clear()
+            trigger()
+            await("$what keeps the watchdog") { "watchdog" in platform.calls }
+            assertFalse(what, "startService" in platform.calls)
+        }
+        platform.calls.clear()
+        tracking.watchdog()
+        connect()
+        assertTrue("startService" !in platform.calls && "cancelWatchdog" !in platform.calls)
+
+        // A service that is somehow still there is not told to show itself again.
+        val svc = FakeService().also { service.value = it }
+        tracking.onRestartSignal()
+        assertEquals(0, svc.reposts)
+    }
+
+    @Test
+    fun `switching the permanent notification back on starts the service and collects nothing old`() {
+        setUpAndStart()
+        val since = tracking.state.value.activeSinceMs
+        tracking.setPermanentNotification(false)
+        clockAheadMs += 60_000
+        platform.calls.clear()
+        tracking.setPermanentNotification(true)
+        assertEquals(listOf("startService"), platform.calls.toList())
+        assertTrue(tracking.shouldHoldService())
+        assertEquals(since, tracking.state.value.activeSinceMs)
+    }
+
+    @Test
+    fun `with tracking off the switch is only remembered`() {
+        setUpAndStart()
+        tracking.turnOff()
+        platform.calls.clear()
+        tracking.setPermanentNotification(false)
+        tracking.setPermanentNotification(true)
+        assertFalse("startService" in platform.calls)
+        tracking.setPermanentNotification(false)
+        tracking.turnOn()
+        assertTrue(tracking.shouldRun())
+        assertFalse("startService" in platform.calls)
+        tracking.turnOff()
+        assertFalse("off and on again keeps the choice", tracking.state.value.permanentNotification)
+    }
+
+    @Test
+    fun `leaving the app arms the restart check only when no service would do it`() {
+        tracking.onBackground()
+        setUpAndStart()
+        tracking.onBackground()
+        assertFalse("arm" in platform.calls)
+        tracking.setPermanentNotification(false)
+        tracking.onBackground()
+        assertTrue("arm" in platform.calls)
+        platform.calls.clear()
+        tracking.turnOff()
+        tracking.onBackground()
+        assertFalse("arm" in platform.calls)
+    }
+
+    @Test
+    fun `the choice survives a new process and a sign-out forgets it`() {
+        setUpAndStart()
+        tracking.setPermanentNotification(false)
+        assertFalse(create().shouldHoldService())
+        assertTrue(create().shouldRun())
+        tracking.wipe()
+        assertEquals(null, storage.saved)
+        assertTrue(tracking.state.value.permanentNotification)
+        assertTrue(create().state.value.permanentNotification)
+    }
+
+    @Test
+    fun `a state saved before the switch existed has the notification on`() {
+        storage.saved = """{"accountId":"u1","serverEnabled":true,"consentAtMs":1,"active":true,"activeSinceMs":5,""" +
+            """"setupDone":true,"picks":["com.bank"]}"""
+        val updated = create()
+        assertTrue(updated.shouldRun() && updated.shouldHoldService())
+        assertEquals(5L, updated.state.value.activeSinceMs)
     }
 }

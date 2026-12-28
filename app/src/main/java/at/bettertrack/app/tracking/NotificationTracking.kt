@@ -114,6 +114,9 @@ internal class NotificationTracking(
 
     fun shouldRun(): Boolean = trackingShouldRun(supported, store.now)
 
+    /** Asked by the service itself too: a start on its way when the user switched it off must end there. */
+    fun shouldHoldService(): Boolean = trackingShouldHoldService(supported, store.now)
+
     // ── Lifecycle triggers ───────────────────────────────────────────────────
 
     /** Process start (any reason: the user, boot, an update, a worker). */
@@ -127,6 +130,16 @@ internal class NotificationTracking(
         if (!supported) return
         if (shouldRun()) resume("foreground") else kickIfSetUp()
         scope.launch { guarded("status") { refreshStatus(minAgeMs = FOREGROUND_STATUS_AGE_MS) } }
+    }
+
+    /**
+     * The app left the foreground. With the service running, a swipe from recents
+     * reaches its onTaskRemoved, which arms an alarm. Android calls that for started
+     * services only, never for the listener, so without the service the alarm is
+     * armed here, before the swipe can happen.
+     */
+    fun onBackground() {
+        if (shouldRun() && !shouldHoldService()) platform.armRestartCheck()
     }
 
     fun onSignedIn() {
@@ -163,7 +176,9 @@ internal class NotificationTracking(
         scope.launch { guarded("liveness") { ensureListener() } }
     }
 
+    /** The one place that starts the service, so "permanent notification off" holds for every caller. */
     private fun ensureService() {
+        if (!shouldHoldService()) return
         val running = service.value
         if (running != null) running.repost() else platform.startService()
     }
@@ -334,6 +349,21 @@ internal class NotificationTracking(
         platform.cancelWatchdog()
         platform.clearNotification()
         kicks.trySend(Unit)
+    }
+
+    /**
+     * The permanent notification alone. The listener, the watchdog and the moment
+     * capturing began stay as they are, so nothing is missed or collected again by
+     * switching. A start still on its way finds the saved "off" in onStartCommand.
+     */
+    fun setPermanentNotification(on: Boolean) {
+        store.update { it.copy(permanentNotification = on) }
+        if (on) {
+            ensureService()
+        } else {
+            service.value?.shutdown()
+            platform.clearNotification()
+        }
     }
 
     /**

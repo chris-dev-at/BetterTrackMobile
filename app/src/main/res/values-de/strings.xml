@@ -4148,8 +4148,7 @@
     <string name="bt_track_unavailable_title">Nicht verfügbar</string>
     <string name="bt_track_unavailable_body">Diese Beta-Funktion ist für dein Konto ausgeschaltet. Es wird nichts gespeichert.</string>
     <string name="bt_track_ongoing_title">Benachrichtigungen werden erfasst</string>
-    <string name="bt_track_ongoing_text">Tippe, um zu sehen, was gespeichert wurde</string>
-    <string name="bt_track_channel_desc">Dauerhafter Hinweis, solange das Erfassen läuft. Er hält es im Hintergrund am Leben.</string>
+    <string name="bt_track_channel_desc">Dauerhafte Benachrichtigung, solange das Erfassen läuft. Sie hält es im Hintergrund am Laufen.</string>
     <string name="bt_track_intro_headline">Deine Bank meldet dir schon jede Buchung</string>
     <string name="bt_track_intro_body">BetterTrack speichert diese Benachrichtigungen, um daraus in einer späteren Version automatisch Buchungen zu machen. Vorerst werden sie nur gesammelt.</string>
     <string name="bt_track_intro_before">Bevor du startest</string>
@@ -4173,7 +4172,7 @@
     <string name="bt_track_step_running">Im Hintergrund laufen lassen</string>
     <string name="bt_track_step_running_body">Android beendet Apps im Hintergrund gern. Diese Einstellungen verhindern das, damit keine Benachrichtigung verloren geht.</string>
     <string name="bt_track_perm_notifications">Benachrichtigungen erlauben</string>
-    <string name="bt_track_perm_notifications_body">BetterTrack zeigt einen stillen, dauerhaften Hinweis, solange das Erfassen läuft.</string>
+    <string name="bt_track_perm_notifications_body">BetterTrack zeigt eine stille, dauerhafte Benachrichtigung, solange das Erfassen läuft.</string>
     <string name="bt_track_perm_battery">Keine Akku-Einschränkung</string>
     <string name="bt_track_perm_battery_body">Wähle „Zulassen“, wenn Android fragt.</string>
     <string name="bt_track_allow">Erlauben</string>
@@ -4244,6 +4243,10 @@
     <string name="bt_track_switch">Benachrichtigungen erfassen</string>
     <string name="bt_track_switch_on">Neue Benachrichtigungen deiner Apps werden gespeichert</string>
     <string name="bt_track_switch_off">Aus. Gespeicherte Einträge bleiben am Server, bis du sie löschst.</string>
+    <string name="bt_track_permanent">Dauerhafte Benachrichtigung</string>
+    <string name="bt_track_permanent_sub">Hält das Erfassen im Hintergrund am Laufen</string>
+    <string name="bt_track_permanent_off_warning">Ohne die dauerhafte Benachrichtigung kann dein Handy das Erfassen im Hintergrund stoppen. Einzelne Einträge können dann fehlen.</string>
+    <string name="bt_track_health_limited">Funktioniert, aber ohne dauerhafte Benachrichtigung</string>
     <string name="bt_track_health_ok">Alles funktioniert</string>
     <string name="bt_track_health_expand">Alle Prüfungen anzeigen</string>
     <string name="bt_track_health_collapse">Weniger anzeigen</string>
@@ -4262,7 +4265,7 @@
     <string name="bt_track_check_battery">Keine Akku-Einschränkung</string>
     <string name="bt_track_check_battery_bad">Der Energiesparmodus kann das Erfassen stoppen</string>
     <string name="bt_track_check_notifications">Benachrichtigungen sind erlaubt</string>
-    <string name="bt_track_check_notifications_bad">Benachrichtigungen sind blockiert, der dauerhafte Hinweis fehlt</string>
+    <string name="bt_track_check_notifications_bad">Benachrichtigungen sind blockiert, die dauerhafte ist nicht zu sehen</string>
     <string name="bt_track_waiting_title">Warten auf Upload</string>
     <string name="bt_track_waiting_sub">Auf deinem Handy gespeichert, wird so bald wie möglich gesendet</string>
     <string name="bt_track_waiting_badge">Wartet auf Upload</string>

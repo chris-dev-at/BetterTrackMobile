@@ -37,6 +37,9 @@ internal interface TrackingPlatform {
     /** Off and straight back on: the known cure for a listener Android refuses to bind again. */
     fun toggleListener()
     fun scheduleWatchdog()
+
+    /** One look in a moment, by an alarm that outlives the process. */
+    fun armRestartCheck()
     fun enqueueUpload()
     fun cancelWatchdog()
 
@@ -112,6 +115,10 @@ internal class AndroidTrackingPlatform(private val context: Context) : TrackingP
         )
     }
 
+    override fun armRestartCheck() = quietly("armRestartCheck") {
+        TrackingRestartReceiver.arm(context, RESTART_CHECK_MS)
+    }
+
     override fun enqueueUpload() = quietly("enqueueUpload") {
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_UPLOAD,
@@ -150,6 +157,9 @@ internal class AndroidTrackingPlatform(private val context: Context) : TrackingP
 
     companion object {
         private const val TAG = "BtTracking"
+
+        /** Long enough to open recents and swipe the app away first. */
+        private const val RESTART_CHECK_MS = 30_000L
         const val WORK_WATCHDOG = "bt-tracking-watchdog"
         const val WORK_UPLOAD = "bt-tracking-upload"
     }

@@ -27,7 +27,9 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,7 @@ import at.bettertrack.app.data.api.asMessage
 import at.bettertrack.app.data.api.dto.TrackedContentDto
 import at.bettertrack.app.di.AppGraph
 import at.bettertrack.app.tracking.CheckResult
+import at.bettertrack.app.tracking.HealthHeadline
 import at.bettertrack.app.tracking.TrackedRecord
 import at.bettertrack.app.tracking.TrackedRecordsState
 import at.bettertrack.app.tracking.TrackingCheck
@@ -62,6 +65,7 @@ import at.bettertrack.app.tracking.TrackingOutboxRow
 import at.bettertrack.app.tracking.TrackingRuntime
 import at.bettertrack.app.tracking.TrackingSettingsOpener
 import at.bettertrack.app.tracking.TrackingState
+import at.bettertrack.app.tracking.healthHeadline
 import at.bettertrack.app.tracking.isTrackingDisabled
 import at.bettertrack.app.tracking.trackingHealth
 import at.bettertrack.app.tracking.trackingVendor
@@ -177,20 +181,32 @@ internal fun TrackingStatus(state: TrackingState, onOpenApps: () -> Unit, onOpen
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "switch") {
-                BtGroup {
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.NotificationsActive,
-                        title = stringResource(R.string.bt_track_switch),
-                        subtitle = stringResource(
-                            if (state.active) R.string.bt_track_switch_on else R.string.bt_track_switch_off,
-                        ),
-                        checked = state.active,
-                        onCheckedChange = { if (it) tracking.turnOn() else tracking.turnOff() },
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BtGroup {
+                        SettingsToggleRow(
+                            icon = Icons.Outlined.NotificationsActive,
+                            title = stringResource(R.string.bt_track_switch),
+                            subtitle = stringResource(
+                                if (state.active) R.string.bt_track_switch_on else R.string.bt_track_switch_off,
+                            ),
+                            checked = state.active,
+                            onCheckedChange = { if (it) tracking.turnOn() else tracking.turnOff() },
+                        )
+                        SettingsToggleRow(
+                            icon = Icons.Outlined.PushPin,
+                            title = stringResource(R.string.bt_track_permanent),
+                            subtitle = stringResource(R.string.bt_track_permanent_sub),
+                            checked = state.permanentNotification,
+                            onCheckedChange = tracking::setPermanentNotification,
+                        )
+                    }
+                    // Stays for as long as the switch is off, and cannot be dismissed:
+                    // the switch right above is the one way to make it go.
+                    if (!state.permanentNotification) PermanentOffWarning()
                 }
             }
             // Switched off by hand is not a fault, so there is nothing to diagnose.
-            if (state.active) item(key = "health") { HealthCard(server.reachable, online) }
+            if (state.active) item(key = "health") { HealthCard(server.reachable, online, state.permanentNotification) }
             item(key = "more") {
                 BtGroup {
                     BtGroupRow(
@@ -263,9 +279,26 @@ internal fun TrackingStatus(state: TrackingState, onOpenApps: () -> Unit, onOpen
     }
 }
 
+@Composable
+private fun PermanentOffWarning() = HelpSurface(loud = true) {
+    val bt = BtTheme.colors
+    Row {
+        Icon(
+            Icons.Outlined.WarningAmber, contentDescription = null,
+            Modifier.size(20.dp), tint = bt.goldEmphasis,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            stringResource(R.string.bt_track_permanent_off_warning),
+            style = MaterialTheme.typography.bodyMedium,
+            color = bt.textPrimary,
+        )
+    }
+}
+
 /** One calm line while all is well; every failing check with its own fix when not. */
 @Composable
-private fun HealthCard(serverReachable: Boolean?, online: Boolean) {
+private fun HealthCard(serverReachable: Boolean?, online: Boolean, permanentNotification: Boolean) {
     val bt = BtTheme.colors
     val context = LocalContext.current
     val tracking = AppGraph.notificationTracking
@@ -284,23 +317,38 @@ private fun HealthCard(serverReachable: Boolean?, online: Boolean) {
     }
     // Android connects both services a moment after the app starts or the switch
     // is flipped; until then they are being checked, not broken.
-    var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    var settled by remember(permanentNotification) { mutableStateOf(false) }
+    LaunchedEffect(permanentNotification) {
         delay(SETTLE_MS)
         settled = true
     }
-    val checks = trackingHealth(now, serverReachable, service != null, listener != null, settled, online)
+    val checks = trackingHealth(
+        now, serverReachable, service != null, listener != null, settled, online, permanentNotification,
+    )
     val failing = checks.filter { it.second == CheckResult.FAILED }
+    val headline = healthHeadline(checks, permanentNotification)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BtGroup {
-            if (failing.isEmpty()) {
+            if (headline != HealthHeadline.PROBLEM) {
                 // Offline takes the headline: "everything works" would claim an upload
                 // that cannot happen, a warning would claim a fault there is none of.
                 BtGroupRow(
-                    icon = if (online) Icons.Outlined.CheckCircle else Icons.Outlined.CloudOff,
-                    iconTint = if (online) bt.gainSoft else bt.textMuted,
+                    icon = when (headline) {
+                        HealthHeadline.OFFLINE -> Icons.Outlined.CloudOff
+                        HealthHeadline.LIMITED -> Icons.Outlined.Info
+                        else -> Icons.Outlined.CheckCircle
+                    },
+                    iconTint = when (headline) {
+                        HealthHeadline.OFFLINE -> bt.textMuted
+                        HealthHeadline.LIMITED -> bt.goldEmphasis
+                        else -> bt.gainSoft
+                    },
                     title = stringResource(
-                        if (online) R.string.bt_track_health_ok else R.string.bt_track_check_server_offline,
+                        when (headline) {
+                            HealthHeadline.OFFLINE -> R.string.bt_track_check_server_offline
+                            HealthHeadline.LIMITED -> R.string.bt_track_health_limited
+                            else -> R.string.bt_track_health_ok
+                        },
                     ),
                     onClick = { expanded = !expanded },
                     trailing = { ExpandGlyph(expanded) },

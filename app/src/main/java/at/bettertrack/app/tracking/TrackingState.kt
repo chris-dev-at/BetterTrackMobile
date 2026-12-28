@@ -37,6 +37,12 @@ data class TrackingState(
     /** The finance apps were preselected once; from here on [picks] is the user's alone. */
     val preselected: Boolean = false,
     val appsConfirmed: Boolean = false,
+    /**
+     * The user's switch for the permanent notification. Off means that the
+     * foreground service does not run at all, because Android allows none without
+     * its notification; capturing goes on through the listener alone.
+     */
+    val permanentNotification: Boolean = true,
 )
 
 /** Persistence seam, so the controller's rules run as JVM tests. */
@@ -87,7 +93,8 @@ internal class TrackingStateStore(private val storage: TrackingStateStorage) {
         storage.save(
             TrackingJson.encodeToString(TrackingState.serializer(), next),
             durable = next.active != before.active || next.serverEnabled != before.serverEnabled ||
-                next.consentAtMs != before.consentAtMs,
+                next.consentAtMs != before.consentAtMs ||
+                next.permanentNotification != before.permanentNotification,
         )
         _state.value = next
     }
@@ -133,6 +140,10 @@ internal fun trackingEntryVisible(
  */
 internal fun trackingShouldRun(supported: Boolean, state: TrackingState): Boolean =
     supported && state.active && state.serverEnabled && state.consentAtMs > 0L && state.accountId.isNotBlank()
+
+/** Whether the foreground service, and with it the permanent notification, may run. Never decides about capturing. */
+internal fun trackingShouldHoldService(supported: Boolean, state: TrackingState): Boolean =
+    trackingShouldRun(supported, state) && state.permanentNotification
 
 /** The one question asked about every notification, answered from its package name alone. */
 internal fun trackingShouldCapture(

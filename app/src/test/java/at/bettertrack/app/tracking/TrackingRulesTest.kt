@@ -219,6 +219,30 @@ class TrackingRulesTest {
         assertEquals(CheckResult.CHECKING, trackingHealth(TrackingSystemState(), null, false, false).toMap()[TrackingCheck.SERVER])
     }
 
+    @Test
+    fun `without the permanent notification its two checks are gone and the headline says so`() {
+        val all = TrackingSystemState(notificationsAllowed = true, batteryExempt = true, accessGranted = true)
+        fun health(system: TrackingSystemState, listener: Boolean = true, online: Boolean = true) = trackingHealth(
+            system, true, serviceRunning = false, listenerConnected = listener, online = online,
+            permanentNotification = false,
+        )
+        // Neither the stopped service nor the missing permission is a fault.
+        val off = health(all.copy(notificationsAllowed = false))
+        assertTrue(off.none { it.first == TrackingCheck.SERVICE || it.first == TrackingCheck.NOTIFICATIONS })
+        assertTrue(off.all { it.second == CheckResult.OK })
+        assertEquals(HealthHeadline.LIMITED, healthHeadline(off, permanentNotification = false))
+        assertEquals(HealthHeadline.OFFLINE, healthHeadline(health(all, online = false), false))
+        // Real faults still win, offline or not.
+        assertEquals(HealthHeadline.PROBLEM, healthHeadline(health(all, listener = false), false))
+        assertEquals(HealthHeadline.PROBLEM, healthHeadline(health(all.copy(batteryExempt = false), online = false), false))
+        assertEquals(HealthHeadline.PROBLEM, healthHeadline(health(all.copy(accessGranted = false)), false))
+
+        assertEquals(HealthHeadline.OK, healthHeadline(trackingHealth(all, true, true, true), true))
+        val on = trackingHealth(all.copy(notificationsAllowed = false), true, false, true)
+        assertEquals(CheckResult.FAILED, on.toMap()[TrackingCheck.SERVICE])
+        assertEquals(CheckResult.FAILED, on.toMap()[TrackingCheck.NOTIFICATIONS])
+    }
+
     // ── Apps ─────────────────────────────────────────────────────────────────
 
     private val phone = listOf(

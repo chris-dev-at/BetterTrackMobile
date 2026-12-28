@@ -1,6 +1,5 @@
 package at.bettertrack.app.tracking
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,7 +12,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -38,9 +36,10 @@ internal class TrackingKeepAliveService : Service(), TrackingServiceHandle {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         // Always first: Android kills an app that started a foreground service and
-        // did not promote it, including when we are about to stop again.
+        // did not promote it, including when we are about to stop again because the
+        // user switched tracking or its notification off while the start was on its way.
         val promoted = promote()
-        if (!promoted || !AppGraph.notificationTracking.shouldRun()) {
+        if (!promoted || !AppGraph.notificationTracking.shouldHoldService()) {
             stopNow()
             return START_NOT_STICKY
         }
@@ -53,11 +52,7 @@ internal class TrackingKeepAliveService : Service(), TrackingServiceHandle {
         super.onTaskRemoved(rootIntent)
         try {
             if (!AppGraph.notificationTracking.shouldRun()) return
-            getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                SystemClock.elapsedRealtime() + RESTART_DELAY_MS,
-                TrackingRestartReceiver.pendingIntent(this, TrackingRestartReceiver.ACTION_RESTART),
-            )
+            TrackingRestartReceiver.arm(this, RESTART_DELAY_MS)
         } catch (e: Exception) {
             Log.w(TAG, "Could not arm the restart alarm: ${e.javaClass.simpleName}")
         }
@@ -69,7 +64,7 @@ internal class TrackingKeepAliveService : Service(), TrackingServiceHandle {
     }
 
     override fun repost() {
-        main.post { if (AppGraph.notificationTracking.shouldRun()) promote() }
+        main.post { if (AppGraph.notificationTracking.shouldHoldService()) promote() }
     }
 
     override fun shutdown() {
@@ -107,10 +102,11 @@ internal class TrackingKeepAliveService : Service(), TrackingServiceHandle {
             action = "bt.tracking.open"
             putExtra(EXTRA_OPEN_TRACKING, true)
         }
+        // One line and nothing else: no text, time, large icon, actions or style, so
+        // there is nothing to expand either.
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_bt)
+            .setSmallIcon(R.drawable.ic_stat_bt_tracking)
             .setContentTitle(strings.getString(R.string.bt_track_ongoing_title))
-            .setContentText(strings.getString(R.string.bt_track_ongoing_text))
             .setColor(GOLD)
             .setOngoing(true)
             .setSilent(true)
