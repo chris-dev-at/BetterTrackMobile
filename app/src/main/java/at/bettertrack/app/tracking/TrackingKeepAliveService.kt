@@ -1,11 +1,8 @@
 package at.bettertrack.app.tracking
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -96,7 +93,7 @@ internal class TrackingKeepAliveService : Service(), TrackingServiceHandle {
     private fun buildNotification(): Notification {
         // A Service does not get the in-app language on its own.
         val strings = LocaleManager.wrap(this)
-        ensureChannel(strings)
+        ensureTrackingChannel(this)
         val open = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             action = "bt.tracking.open"
@@ -125,20 +122,6 @@ internal class TrackingKeepAliveService : Service(), TrackingServiceHandle {
             // service keeps running, so the notification has to come back.
             .setDeleteIntent(TrackingRestartReceiver.pendingIntent(this, TrackingRestartReceiver.ACTION_DISMISSED))
             .build()
-    }
-
-    private fun ensureChannel(strings: Context) {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            strings.getString(R.string.bt_track_title),
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = strings.getString(R.string.bt_track_channel_desc)
-            setShowBadge(false)
-            setSound(null, null)
-            enableVibration(false)
-        }
-        getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 
     companion object {

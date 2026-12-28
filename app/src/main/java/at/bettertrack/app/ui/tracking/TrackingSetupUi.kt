@@ -304,7 +304,7 @@ private fun StepCard(
 }
 
 @Composable
-private fun StepText(text: String) =
+internal fun StepText(text: String) =
     Text(text, style = MaterialTheme.typography.bodyMedium, color = BtTheme.colors.textSecondary)
 
 @Composable
@@ -373,7 +373,7 @@ private fun KeepRunningStep(
  * text hanging beside its number so a wrapped line never slides under it.
  */
 @Composable
-private fun NumberedLines(text: String) {
+internal fun NumberedLines(text: String) {
     val bt = BtTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         text.split('\n').forEachIndexed { index, line ->
@@ -400,7 +400,7 @@ private val GuideText: TextStyle
     )
 
 @Composable
-private fun GuideNote(text: String) = Text(
+internal fun GuideNote(text: String) = Text(
     text,
     style = MaterialTheme.typography.bodySmall.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
     color = BtTheme.colors.textMuted,

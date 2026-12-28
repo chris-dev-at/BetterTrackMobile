@@ -59,6 +59,23 @@ class TrackingGuideTextTest {
     }
 
     @Test
+    fun `the notification guides name the verified switch and leave room for other makers`() {
+        for (key in guides.filter { it.startsWith("bt_track_notice_") }.also { assertEquals(5, it.size) }) {
+            val changes = lines(de.getValue(key)).drop(1).dropLast(1)
+            assertEquals(key, if (key == "bt_track_notice_show_minimise_how") 2 else 1, changes.size)
+            assertTrue(key, changes.all { "oder ähnlich" in it })
+            assertTrue(key, changes.all { "Benachrichtigungen minimieren" in it || "Benachrichtigungen zulassen" in it })
+            assertTrue(key, lines(en.getValue(key)).drop(1).dropLast(1).all { "or similar" in it })
+        }
+        // The page names the channel, so the way to it has to use the same words.
+        assertTrue(de.getValue("bt_track_title") in de.getValue("bt_track_notice_other_page"))
+        assertTrue(en.getValue("bt_track_title") in en.getValue("bt_track_notice_other_page"))
+        for (l in listOf(en, de)) for (key in listOf("no_minimise", "hint").map { "bt_track_notice_$it" } + "bt_track_permanent_off_better") {
+            assertTrue(key, l.getValue("bt_track_notice_hidden") in l.getValue(key))
+        }
+    }
+
+    @Test
     fun `no em dash anywhere in the feature`() {
         assertEquals(emptyList<String>(), listOf(en, de).flatMap { l -> l.filterValues { '—' in it }.keys })
     }

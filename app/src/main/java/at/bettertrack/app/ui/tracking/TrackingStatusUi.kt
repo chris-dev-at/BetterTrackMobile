@@ -57,6 +57,7 @@ import at.bettertrack.app.data.api.dto.TrackedContentDto
 import at.bettertrack.app.di.AppGraph
 import at.bettertrack.app.tracking.CheckResult
 import at.bettertrack.app.tracking.HealthHeadline
+import at.bettertrack.app.tracking.NoticeVisibility
 import at.bettertrack.app.tracking.TrackedRecord
 import at.bettertrack.app.tracking.TrackedRecordsState
 import at.bettertrack.app.tracking.TrackingCheck
@@ -65,8 +66,10 @@ import at.bettertrack.app.tracking.TrackingOutboxRow
 import at.bettertrack.app.tracking.TrackingRuntime
 import at.bettertrack.app.tracking.TrackingSettingsOpener
 import at.bettertrack.app.tracking.TrackingState
+import at.bettertrack.app.tracking.TrackingSystemState
 import at.bettertrack.app.tracking.healthHeadline
 import at.bettertrack.app.tracking.isTrackingDisabled
+import at.bettertrack.app.tracking.noticeVisibility
 import at.bettertrack.app.tracking.trackingHealth
 import at.bettertrack.app.tracking.trackingVendor
 import at.bettertrack.app.ui.components.BtBadge
@@ -157,6 +160,14 @@ internal fun TrackingStatus(state: TrackingState, onOpenApps: () -> Unit, onOpen
         }
     }
 
+    val context = LocalContext.current
+    val opener = remember(context) { TrackingSettingsOpener(context) }
+    val allowNotifications = rememberAllowNotifications(opener)
+    val system by rememberTrackingSystemState()
+    // Saved: the way to Android's page and back must end on the same sheet.
+    var noticeOpen by rememberSaveable { mutableStateOf(false) }
+    var noticeWanted by rememberSaveable { mutableStateOf<NoticeVisibility?>(null) }
+
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val nearEnd by remember {
@@ -192,21 +203,29 @@ internal fun TrackingStatus(state: TrackingState, onOpenApps: () -> Unit, onOpen
                             checked = state.active,
                             onCheckedChange = { if (it) tracking.turnOn() else tracking.turnOff() },
                         )
-                        SettingsToggleRow(
+                        BtGroupRow(
                             icon = Icons.Outlined.PushPin,
                             title = stringResource(R.string.bt_track_permanent),
-                            subtitle = stringResource(R.string.bt_track_permanent_sub),
-                            checked = state.permanentNotification,
-                            onCheckedChange = tracking::setPermanentNotification,
+                            subtitle = stringResource(
+                                system?.let { noticeLabel(noticeVisibility(state, it)) }
+                                    ?: R.string.bt_track_health_checking,
+                            ),
+                            onClick = { noticeWanted = null; noticeOpen = true },
                         )
                     }
-                    // Stays for as long as the switch is off, and cannot be dismissed:
-                    // the switch right above is the one way to make it go.
-                    if (!state.permanentNotification) PermanentOffWarning()
+                    if (!state.permanentNotification) {
+                        PermanentOffWarning(
+                            onHideInstead = { noticeWanted = NoticeVisibility.HIDDEN; noticeOpen = true },
+                        )
+                    }
                 }
             }
             // Switched off by hand is not a fault, so there is nothing to diagnose.
-            if (state.active) item(key = "health") { HealthCard(server.reachable, online, state.permanentNotification) }
+            if (state.active) {
+                item(key = "health") {
+                    HealthCard(server.reachable, online, state.permanentNotification, system, opener, allowNotifications)
+                }
+            }
             item(key = "more") {
                 BtGroup {
                     BtGroupRow(
@@ -257,6 +276,18 @@ internal fun TrackingStatus(state: TrackingState, onOpenApps: () -> Unit, onOpen
         }
     }
 
+    system?.takeIf { noticeOpen }?.let { now ->
+        NoticeSheet(
+            state = state,
+            system = now,
+            wanted = noticeWanted,
+            onWant = { noticeWanted = it },
+            opener = opener,
+            allowNotifications = allowNotifications,
+            onDismiss = { noticeOpen = false; noticeWanted = null },
+        )
+    }
+
     if (filterOpen) {
         val all = stringResource(R.string.bt_track_filter_all)
         val options = remember(state.picks, list.records, all) {
@@ -279,38 +310,23 @@ internal fun TrackingStatus(state: TrackingState, onOpenApps: () -> Unit, onOpen
     }
 }
 
-@Composable
-private fun PermanentOffWarning() = HelpSurface(loud = true) {
-    val bt = BtTheme.colors
-    Row {
-        Icon(
-            Icons.Outlined.WarningAmber, contentDescription = null,
-            Modifier.size(20.dp), tint = bt.goldEmphasis,
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            stringResource(R.string.bt_track_permanent_off_warning),
-            style = MaterialTheme.typography.bodyMedium,
-            color = bt.textPrimary,
-        )
-    }
-}
-
 /** One calm line while all is well; every failing check with its own fix when not. */
 @Composable
-private fun HealthCard(serverReachable: Boolean?, online: Boolean, permanentNotification: Boolean) {
+private fun HealthCard(
+    serverReachable: Boolean?,
+    online: Boolean,
+    permanentNotification: Boolean,
+    now: TrackingSystemState?,
+    opener: TrackingSettingsOpener,
+    allowNotifications: () -> Unit,
+) {
     val bt = BtTheme.colors
-    val context = LocalContext.current
     val tracking = AppGraph.notificationTracking
     val scope = rememberCoroutineScope()
-    val opener = remember(context) { TrackingSettingsOpener(context) }
     val vendor = remember { trackingVendor(Build.MANUFACTURER, Build.BRAND) }
-    val allowNotifications = rememberAllowNotifications(opener)
-    val system by rememberTrackingSystemState()
     val listener by TrackingRuntime.listener.collectAsStateWithLifecycle()
     val service by TrackingRuntime.service.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val now = system
     if (now == null) {
         BtSkeleton(Modifier.fillMaxWidth().height(56.dp))
         return
@@ -357,8 +373,10 @@ private fun HealthCard(serverReachable: Boolean?, online: Boolean, permanentNoti
             val shown = when {
                 expanded && failing.isEmpty() -> checks.filter { it.second != CheckResult.OFFLINE }
                 expanded -> checks
-                failing.isEmpty() -> emptyList()
-                else -> checks.filter { it.second == CheckResult.FAILED || it.second == CheckResult.OFFLINE }
+                failing.isEmpty() -> checks.filter { it.second == CheckResult.NOTE }
+                else -> checks.filter {
+                    it.second == CheckResult.FAILED || it.second == CheckResult.OFFLINE || it.second == CheckResult.NOTE
+                }
             }
             shown.forEach { (check, result) ->
                 CheckRow(check, result) {
@@ -425,13 +443,16 @@ private fun CheckRow(check: TrackingCheck, result: CheckResult, onFix: () -> Uni
             CheckResult.OFFLINE -> Icon(
                 Icons.Outlined.CloudOff, contentDescription = null, Modifier.size(22.dp), tint = bt.textMuted,
             )
+            CheckResult.NOTE -> Icon(
+                Icons.Outlined.Info, contentDescription = null, Modifier.size(22.dp), tint = bt.textMuted,
+            )
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(
                     when (result) {
-                        CheckResult.FAILED -> bad
+                        CheckResult.FAILED, CheckResult.NOTE -> bad
                         CheckResult.OFFLINE -> R.string.bt_track_check_server_offline
                         else -> good
                     },
@@ -451,9 +472,12 @@ private fun CheckRow(check: TrackingCheck, result: CheckResult, onFix: () -> Uni
                 )
             }
         }
-        if (result == CheckResult.FAILED) {
+        if (result == CheckResult.FAILED || result == CheckResult.NOTE) {
             TextButton(onClick = onFix, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.bt_track_fix), color = bt.goldEmphasis)
+                Text(
+                    stringResource(if (result == CheckResult.NOTE) R.string.bt_track_allow else R.string.bt_track_fix),
+                    color = bt.goldEmphasis,
+                )
             }
         }
     }

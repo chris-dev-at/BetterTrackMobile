@@ -6,6 +6,8 @@ internal data class TrackingSystemState(
     val batteryExempt: Boolean = false,
     /** Our listener is switched on AND the user granted it notification access. */
     val accessGranted: Boolean = false,
+    /** What the user made of the permanent notification's channel; null until it exists. */
+    val noticeImportance: Int? = null,
 )
 
 internal enum class TrackingSetupStep { INTRO, KEEP_RUNNING, ACCESS, APPS, DONE }
@@ -103,8 +105,11 @@ internal fun leadingAccessPart(guide: RestrictedSettingGuide?, lastVisited: Acce
 
 internal enum class TrackingCheck { SERVER, ACCESS, LISTENER, SERVICE, BATTERY, NOTIFICATIONS }
 
-/** [OFFLINE] is no fault and has no fix: the phone has no internet, and the outbox waits for it. */
-internal enum class CheckResult { OK, FAILED, CHECKING, OFFLINE }
+/**
+ * [OFFLINE] is no fault and has no fix: the phone has no internet, and the outbox waits for it.
+ * [NOTE] is no fault either: worth knowing and changeable, but capturing does not depend on it.
+ */
+internal enum class CheckResult { OK, FAILED, CHECKING, OFFLINE, NOTE }
 
 internal fun trackingHealth(
     system: TrackingSystemState,
@@ -131,7 +136,10 @@ internal fun trackingHealth(
         TrackingCheck.LISTENER to if (system.accessGranted) connecting(listenerConnected) else CheckResult.CHECKING,
         (TrackingCheck.SERVICE to connecting(serviceRunning)).takeIf { permanentNotification },
         TrackingCheck.BATTERY to of(system.batteryExempt),
-        (TrackingCheck.NOTIFICATIONS to of(system.notificationsAllowed)).takeIf { permanentNotification },
+        // Blocked notifications hide the service's notice, they do not stop the service.
+        // Hiding only the notice's own channel is the user's choice and no entry at all.
+        (TrackingCheck.NOTIFICATIONS to if (system.notificationsAllowed) CheckResult.OK else CheckResult.NOTE)
+            .takeIf { permanentNotification },
     )
 }
 

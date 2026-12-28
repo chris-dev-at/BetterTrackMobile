@@ -1,10 +1,12 @@
 package at.bettertrack.app.tracking
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -175,6 +177,10 @@ internal fun readTrackingSystemState(context: Context, platform: TrackingPlatfor
             context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
         }.getOrDefault(false),
         accessGranted = platform.accessGranted(),
+        noticeImportance = runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.getNotificationChannel(TrackingKeepAliveService.CHANNEL_ID)?.importance
+        }.getOrNull(),
     )
 
 internal fun trackingDevice(appVersion: String): TrackingDeviceDto = TrackingDeviceDto(
@@ -198,6 +204,19 @@ internal class TrackingSettingsOpener(private val context: Context) {
     fun appNotifications(): Boolean = open(
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
     ) || appInfo()
+
+    /**
+     * Android's page for the permanent notification alone. The channel has to exist
+     * first, which it does not before the service ran once.
+     */
+    fun trackingChannel(): Boolean {
+        runCatching { ensureTrackingChannel(context) }
+        return open(
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, TrackingKeepAliveService.CHANNEL_ID),
+        ) || appNotifications()
+    }
 
     // BatteryLife: the direct exemption dialog is a Play policy question, and this
     // feature (its manifest permission included) exists only in the github build.
@@ -233,8 +252,24 @@ internal class TrackingSettingsOpener(private val context: Context) {
         open(intent)
     } || appInfo()
 
-    private fun open(intent: Intent): Boolean = try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun open(intent: Intent): Boolean {
+        val activity = context.hostActivity()
+        return openSystemPage(ownTask = activity != null) { newTask ->
+            if (newTask) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            (activity ?: context).startActivity(intent)
+        }
+    }
+}
+
+/**
+ * Opens a system page inside our own task when there is one, so that a single Back
+ * returns to the app. In a new task the page lands on top of whatever the Settings
+ * app had open before, and Back goes there instead. A page that refuses without the
+ * new task gets one more try with it before it counts as missing.
+ */
+internal fun openSystemPage(ownTask: Boolean, start: (newTask: Boolean) -> Unit): Boolean {
+    fun attempt(newTask: Boolean): Boolean = try {
+        start(newTask)
         true
     } catch (e: ActivityNotFoundException) {
         false
@@ -245,4 +280,11 @@ internal class TrackingSettingsOpener(private val context: Context) {
         Log.w("BtTracking", "A settings screen refused to open: ${e.javaClass.simpleName}")
         false
     }
+    return (ownTask && attempt(newTask = false)) || attempt(newTask = true)
+}
+
+private tailrec fun Context.hostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.hostActivity()
+    else -> null
 }

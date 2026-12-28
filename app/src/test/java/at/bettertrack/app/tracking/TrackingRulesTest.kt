@@ -240,7 +240,53 @@ class TrackingRulesTest {
         assertEquals(HealthHeadline.OK, healthHeadline(trackingHealth(all, true, true, true), true))
         val on = trackingHealth(all.copy(notificationsAllowed = false), true, false, true)
         assertEquals(CheckResult.FAILED, on.toMap()[TrackingCheck.SERVICE])
-        assertEquals(CheckResult.FAILED, on.toMap()[TrackingCheck.NOTIFICATIONS])
+    }
+
+    // ── The permanent notification's visibility ──────────────────────────────
+
+    private val healthy = TrackingSystemState(notificationsAllowed = true, batteryExempt = true, accessGranted = true)
+    private fun importance(value: Int?) = healthy.copy(noticeImportance = value)
+
+    @Test
+    fun `the shown visibility is what Android says, and only off is ours`() {
+        val on = TrackingState()
+        assertEquals("the channel does not exist yet", NoticeVisibility.NORMAL, noticeVisibility(on, importance(null)))
+        assertEquals(NoticeVisibility.HIDDEN, noticeVisibility(on, importance(0)))
+        assertEquals(NoticeVisibility.MINIMISED, noticeVisibility(on, importance(1)))
+        for (i in listOf(-1000, 2, 3, 4, 5)) assertEquals("$i", NoticeVisibility.NORMAL, noticeVisibility(on, importance(i)))
+        assertEquals(NoticeVisibility.HIDDEN, noticeVisibility(on, importance(2).copy(notificationsAllowed = false)))
+        val off = TrackingState(permanentNotification = false)
+        for (i in listOf(null, 0, 1, 2)) assertEquals(NoticeVisibility.OFF, noticeVisibility(off, importance(i)))
+    }
+
+    @Test
+    fun `each choice names the one thing to change, or nothing when it is already so`() {
+        fun guides(system: TrackingSystemState) = NoticeVisibility.entries.map { noticeGuide(it, system) }
+        // In the order normal, minimised, hidden, off.
+        assertEquals(listOf(null, NoticeGuide.MINIMISE, NoticeGuide.HIDE, null), guides(importance(2)))
+        assertEquals(listOf(NoticeGuide.UNMINIMISE, null, NoticeGuide.HIDE, null), guides(importance(1)))
+        assertEquals(listOf(NoticeGuide.SHOW, NoticeGuide.SHOW_AND_MINIMISE, null, null), guides(importance(0)))
+        // Blocked for the whole app: that first, whatever the channel says.
+        for (i in listOf(null, 0, 1, 2)) {
+            assertEquals(
+                listOf(NoticeGuide.ALLOW_APP, NoticeGuide.ALLOW_APP, null, null),
+                guides(importance(i).copy(notificationsAllowed = false)),
+            )
+        }
+    }
+
+    @Test
+    fun `a quieter notification is no fault, and blocked ones are a note`() {
+        for (i in listOf(0, 1, 2)) {
+            val checks = trackingHealth(importance(i), true, true, true)
+            assertTrue(checks.all { it.second == CheckResult.OK })
+            assertEquals(HealthHeadline.OK, healthHeadline(checks, true))
+        }
+        val blocked = trackingHealth(healthy.copy(notificationsAllowed = false), true, true, true)
+        assertEquals(CheckResult.NOTE, blocked.toMap()[TrackingCheck.NOTIFICATIONS])
+        assertEquals(HealthHeadline.OK, healthHeadline(blocked, true))
+        val alsoStopped = trackingHealth(healthy.copy(notificationsAllowed = false), true, false, true)
+        assertEquals("a real fault still wins", HealthHeadline.PROBLEM, healthHeadline(alsoStopped, true))
     }
 
     // ── Apps ─────────────────────────────────────────────────────────────────
